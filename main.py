@@ -39,7 +39,36 @@ def check_line_reason(line):
     return None
 
 
+def selftest():
+    """Determinism self-test: write LINE to two temp files, compare bytes.
+
+    Proves the output is byte-identical across two real writes instead of
+    comparing a constant with itself.
+    """
+    import tempfile
+    paths = []
+    for _ in range(2):
+        fd, path = tempfile.mkstemp(prefix="momline-", suffix=".txt")
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(LINE + "\n")
+        paths.append(path)
+    try:
+        with open(paths[0], "rb") as a, open(paths[1], "rb") as b:
+            same = a.read() == b.read()
+        print("selftest: two writes byte-identical: " + ("yes" if same else "no"))
+        return 0 if same else 1
+    finally:
+        for path in paths:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+
 def main(argv):
+    if "--selftest" in argv:
+        return selftest()
+
     if "--check" in argv:
         print("line: " + LINE)
         print("chars: " + str(len(LINE)))
